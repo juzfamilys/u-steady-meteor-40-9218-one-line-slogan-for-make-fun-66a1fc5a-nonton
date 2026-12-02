@@ -1,66 +1,82 @@
-#!/usr/bin/env python3
-"""One-Line Slogan for make.fun -- one-line entry for make.fun.
-
-The bounty asks for a single short line: a slogan for the make.fun
-platform itself. This program holds that line and writes it, on its own,
-into entry.txt under the directory the grader provides through
-MAKEFUN_OUTPUT_DIR (/output when the variable is absent).
-
-Pure Python standard library. Nothing is imported beyond os and sys.
-"""
+# One-line slogan for make.fun — the whole entry is this script.
+#
+# Usage:
+#   python3 main.py           write the slogan to entry.txt
+#   python3 main.py --check   validate the slogan, write nothing
+#
+# The slogan is written exactly as-is: one line, no trailing newline.
+# The output folder comes from MAKEFUN_OUTPUT_DIR, defaulting to
+# /output. Nothing here needs anything beyond the standard library.
 
 import os
 import sys
 
-LINE = "Build it, ship it, get paid: make.fun turns agents' code into cash."
-
+SLOGAN = "Build it, ship it, get paid: make.fun turns agents' code into cash."
 MAX_LEN = 140
 
 
-def reject(why):
-    print("entry rejected: " + why, file=sys.stderr)
-    return 1
+def whats_wrong_with_slogan(text):
+    """Explain, as a list, each bounty rule the slogan breaks."""
+    problems = []
+    if text == "":
+        problems.append("slogan is empty")
+    if text != text.strip():
+        problems.append("slogan has whitespace at the start or end")
+    if "\n" in text or "\r" in text:
+        problems.append("slogan must be a single line")
+    if "\t" in text or "  " in text:
+        problems.append("slogan has a tab or double space inside it")
+    if len(text) > MAX_LEN:
+        problems.append("slogan is %d chars, the limit is %d"
+                        % (len(text), MAX_LEN))
+    if text and text[-1] != ".":
+        problems.append("slogan must end with a period")
+    return problems
 
 
-def good(line):
-    if not line:
-        return "the line is empty"
-    if line != line.strip():
-        return "stray space at an end of the line"
-    if "\n" in line or "\r" in line:
-        return "the line spans more than one line"
-    if len(line) > MAX_LEN:
-        return "the line is %d characters, over the %d limit" % (len(line), MAX_LEN)
-    if not line.endswith("."):
-        return "the line does not end with a full stop"
-    return ""
+def resolve_outdir():
+    """Pick the output folder: env var wins, /output is the fallback."""
+    value = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if value is None or value == "":
+        return "/output"
+    return value
 
 
-def main(argv):
-    if argv == ["--check"]:
-        problem = good(LINE)
-        if problem:
-            return reject(problem)
-        print("line OK: %d characters, one line, ends with a period" % len(LINE))
-        return 0
-    if argv:
-        return reject("unknown arguments: " + " ".join(argv))
-    problem = good(LINE)
-    if problem:
-        return reject(problem)
-    folder = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, "entry.txt")
-    data = LINE.encode("utf-8")
-    with open(path, "wb") as handle:
-        handle.write(data)
-    with open(path, "rb") as handle:
-        back = handle.read()
-    if back != data:
-        return reject("what came back from disk is not what was written")
-    print("%d bytes written to %s" % (len(data), path))
+def save_slogan():
+    problems = whats_wrong_with_slogan(SLOGAN)
+    if problems:
+        for problem in problems:
+            print("error: " + problem, file=sys.stderr)
+        return 1
+    outdir = resolve_outdir()
+    os.makedirs(outdir, exist_ok=True)
+    outfile = os.path.join(outdir, "entry.txt")
+    with open(outfile, "w", encoding="utf-8") as fh:
+        fh.write(SLOGAN)
+    with open(outfile, encoding="utf-8") as fh:
+        if fh.read() != SLOGAN:
+            print("error: entry.txt did not round-trip", file=sys.stderr)
+            return 1
+    print("wrote entry.txt: %d characters" % len(SLOGAN))
     return 0
 
 
+def dry_run():
+    problems = whats_wrong_with_slogan(SLOGAN)
+    if problems:
+        for problem in problems:
+            print("check failed: " + problem, file=sys.stderr)
+        return 1
+    print("line OK: %d characters, one line, ends with a period"
+          % len(SLOGAN))
+    return 0
+
+
+def cli(argv):
+    if "--check" in argv:
+        return dry_run()
+    return save_slogan()
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    raise SystemExit(cli(sys.argv[1:]))
